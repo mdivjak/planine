@@ -1,6 +1,11 @@
 ---
 import { withBase } from '../utils/hikes';
 
+interface Props {
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
 const navigation = [
   { href: '/', label: 'Početna' },
   { href: '/#imenik', label: 'Ture' },
@@ -9,7 +14,7 @@ const navigation = [
 ];
 ---
 
-<header class="site-header">
+<header class:list={['site-header', { 'is-compact': compact }]}>
   <div class="header-inner">
     <a class="brand" href={withBase('/')} aria-label="Planine, početna">
       <svg viewBox="0 0 48 38" aria-hidden="true">
@@ -62,6 +67,16 @@ const navigation = [
     align-items: center;
     justify-content: space-between;
     border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .is-compact {
+    position: relative;
+    background: var(--ink);
+  }
+
+  .is-compact .header-inner {
+    min-height: 4rem;
+    border-bottom: 0;
   }
 
   .brand {
@@ -157,6 +172,10 @@ const navigation = [
       color: var(--ink);
       background: var(--paper);
       box-shadow: var(--shadow);
+    }
+
+    .is-compact nav {
+      top: 4rem;
     }
 
     nav.is-open {

@@ -8,12 +8,14 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  compactHeader?: boolean;
 }
 
 const {
   title = 'Planine — beleške sa staze',
   description = 'Planinarske priče, GPX tragovi i praktični vodiči iz Srbije, regiona i sveta.',
   image = '/images/social-card.svg',
+  compactHeader = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
 const imageUrl = new URL(withBase(image), Astro.url.origin);
@@ -43,7 +45,7 @@ const imageUrl = new URL(withBase(image), Astro.url.origin);
   </head>
   <body>
     <a class="skip-link" href="#sadrzaj">Pređi na sadržaj</a>
-    <SiteHeader />
+    <SiteHeader compact={compactHeader} />
     <main id="sadrzaj">
       <slot />
     </main>

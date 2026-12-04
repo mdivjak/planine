@@ -46,11 +46,10 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
 ---
 
 <section class="directory" data-directory>
-  <div class="directory-intro">
+  <div class="directory-intro" style={`--directory-art: url('${withBase('/images/hero-ridges.svg')}')`}>
     <div>
       <span class="eyebrow">Sve na jednom mestu</span>
-      <h2 id="directory-title">Planine i staze</h2>
-      <p>Izaberi planinu u imeniku po zemljama. Svaki link vodi na sve dostupne ture za tu planinu.</p>
+      <h1 id="directory-title">Planine i staze</h1>
     </div>
     <div class="directory-stats" aria-label="Sadržaj arhive">
       <span><strong>{records.length}</strong> ture</span>
@@ -202,28 +201,39 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
 
 <style>
   .directory {
-    padding: clamp(2rem, 4vw, 3rem);
+    padding: clamp(1rem, 3vw, 2rem);
     border-radius: 2rem;
     background: var(--paper);
     box-shadow: var(--shadow);
   }
 
   .directory-intro {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: end;
     justify-content: space-between;
-    gap: 2rem;
-    margin-bottom: 2rem;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
   }
 
-  .directory-intro h2 {
-    margin-bottom: 0.5rem;
+  .directory-intro::before {
+    position: absolute;
+    z-index: -1;
+    inset: -1rem -1rem -0.5rem 20%;
+    border-radius: 1rem;
+    content: '';
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, var(--paper), transparent 70%),
+      linear-gradient(0deg, var(--paper), transparent 85%),
+      var(--directory-art) right 55% / cover;
+    opacity: 0.55;
   }
 
-  .directory-intro p {
-    max-width: 620px;
+  .directory-intro h1 {
     margin-bottom: 0;
-    color: var(--ink-soft);
+    font-size: clamp(2.2rem, 5vw, 4rem);
   }
 
   .directory-stats {
@@ -244,8 +254,8 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
   }
 
   .search-panel {
-    padding: 1.25rem;
-    margin-bottom: 2rem;
+    padding: 0.85rem;
+    margin-bottom: 1.25rem;
     border: 1px solid var(--line);
     border-radius: 1rem;
     background: var(--cream);
@@ -446,6 +456,12 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
 
     .directory-intro {
       display: block;
+    }
+
+    .directory-intro::before {
+      inset: -2rem -1.2rem auto;
+      height: 6rem;
+      border-radius: 1.2rem 1.2rem 0 0;
     }
 
     .directory-stats {

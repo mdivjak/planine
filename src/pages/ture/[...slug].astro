@@ -109,6 +109,7 @@ const structuredData = {
                 );
                 return (
                   <section class="route-map-group" aria-label={group.title}>
+                    <GpxMap tracks={tracks} title={group.title} id={`guide-map-${group.key}`} />
                     <div class="route-list">
                       {
                         group.hikes.map((hike) => {
@@ -145,7 +146,6 @@ const structuredData = {
                         })
                       }
                     </div>
-                    <GpxMap tracks={tracks} title={group.title} id={`guide-map-${group.key}`} />
                   </section>
                 );
               })
@@ -172,8 +172,7 @@ const structuredData = {
   .hike-hero {
     position: relative;
     display: grid;
-    min-height: 78vh;
-    padding: 11rem 0 5rem;
+    padding: 8rem 0 2rem;
     align-items: end;
     color: white;
     background:
@@ -189,7 +188,7 @@ const structuredData = {
   .hike-heading nav {
     display: flex;
     gap: 0.5rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1rem;
     color: rgba(255, 255, 255, 0.7);
     font-size: 0.8rem;
   }
@@ -200,8 +199,8 @@ const structuredData = {
 
   .hike-heading h1 {
     max-width: 1000px;
-    margin-bottom: 1rem;
-    font-size: clamp(3.2rem, 8vw, 6.5rem);
+    margin-bottom: 0;
+    font-size: clamp(2.5rem, 6vw, 4rem);
   }
 
   .article {
@@ -220,8 +219,8 @@ const structuredData = {
     display: none;
   }
 
-  .guide-intro:empty + .route-groups .route-section:first-child {
-    margin-top: 0;
+  .route-list > .route-section:first-child {
+    margin-top: 2rem;
   }
 
   .route-section {
@@ -314,7 +313,7 @@ const structuredData = {
   }
 
   :global(.route-map-group .map-shell) {
-    margin-top: 2rem;
+    margin-top: 0;
   }
 
   @media (max-width: 850px) {
@@ -324,7 +323,6 @@ const structuredData = {
 
     aside {
       position: static;
-      order: -1;
     }
 
     .route-heading {
