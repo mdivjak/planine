@@ -4,6 +4,8 @@ Astro 5 verzija ličnog planinarskog sajta čuva praktičnost produkcionog Jekyl
 
 Početna stranica odmah prikazuje kompletan imenik od 51 ture, grupisan po zemlji i planini. Pretraga filtrira naziv ture, planinu, lokalnu oblast, region, zemlju i oznake; bez JavaScripta ostaje dostupan ceo povezani imenik. Mapa ispod imenika početno učitava samo 51 lagano polazište, a GPX izabrane ture preuzima tek na zahtev.
 
+Zemlje su samo naslovi grupa u imeniku, bez zasebnih stranica sa karticama tura. Linkovi ka planinama vode direktno na njihove vodiče.
+
 ## Pokretanje i provera
 
 Potreban je Node.js 24 ili noviji.
@@ -45,7 +47,7 @@ src/
 │   ├── HikeDirectory.astro
 │   └── TrailExplorerMap.astro
 ├── pages/
-│   ├── destinacije/
+│   ├── index.astro        # Imenik planina grupisan po zemlji
 │   └── ture/[...slug].astro
 ├── scripts/gpx-map.ts     # Zajednički GPX parser i Leaflet ponašanje
 └── utils/

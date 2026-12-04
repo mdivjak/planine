@@ -50,7 +50,7 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
     <div>
       <span class="eyebrow">Sve na jednom mestu</span>
       <h2 id="directory-title">Planine i staze</h2>
-      <p>Izaberi zemlju, zatim planinu. Svaki link vodi na sve dostupne ture za tu planinu.</p>
+      <p>Izaberi planinu u imeniku po zemljama. Svaki link vodi na sve dostupne ture za tu planinu.</p>
     </div>
     <div class="directory-stats" aria-label="Sadržaj arhive">
       <span><strong>{records.length}</strong> ture</span>
@@ -96,9 +96,6 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
             <header class="country-heading">
               <h3>{country.country}</h3>
               <p>{mountains.length} {mountains.length === 1 ? 'planina' : 'planine'} · {countryCount} {countryCount === 1 ? 'tura' : 'ture'}</p>
-              <a href={withBase(`/destinacije/${country.countrySlug}/`)} aria-label={`Otvori sve ture za ${country.country}`}>
-                Sve ture <span aria-hidden="true">↗</span>
-              </a>
             </header>
 
             <ol class="mountain-list">
@@ -341,7 +338,7 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
 
   .country-heading {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 1rem;
     padding-bottom: 0.55rem;
     border-bottom: 2px solid var(--ink);
@@ -351,23 +348,6 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
   .country-heading h3 {
     margin: 0;
     font-size: clamp(1.75rem, 3vw, 2.4rem);
-  }
-
-  .country-heading a {
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-decoration: none;
-    text-underline-offset: 4px;
-    white-space: nowrap;
-  }
-
-  .country-heading a:hover,
-  .country-heading a:focus-visible {
-    text-decoration: underline;
-  }
-
-  .country-heading a span {
-    margin-left: 0.2rem;
   }
 
   .country-heading p {
@@ -491,12 +471,8 @@ const mountainCount = new Set(records.map((record) => record.guide.id)).size;
       gap: 0.15rem;
     }
 
-    .country-heading a,
     .country-heading p {
       text-align: left;
-    }
-
-    .country-heading p {
       margin-top: 0.15rem;
     }
 

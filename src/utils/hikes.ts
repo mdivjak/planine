@@ -46,33 +46,3 @@ export const formatDate = (date: Date) =>
     month: 'long',
     year: 'numeric',
   }).format(date);
-
-export const countrySummaries: Record<
-  string,
-  { title: string; description: string; eyebrow: string }
-> = {
-  srbija: {
-    title: 'Srbija',
-    eyebrow: 'Staze blizu kuće',
-    description:
-      'Od pitomih grebena Fruške gore do visokih vrhova Stare planine — ideje za jednodnevne i vikend ture.',
-  },
-  'crna-gora': {
-    title: 'Crna Gora',
-    eyebrow: 'Krš i ledena jezera',
-    description:
-      'Durmitorski vrhovi, duboki kanjoni i markirane staze kroz jedan od najupečatljivijih predela Dinarida.',
-  },
-  nepal: {
-    title: 'Nepal',
-    eyebrow: 'Himalajski horizonti',
-    description:
-      'Višednevni trekovi kroz sela, rododendronske šume i visoke doline pod najvišim vrhovima sveta.',
-  },
-  slovenija: {
-    title: 'Slovenija',
-    eyebrow: 'Alpski grebeni',
-    description:
-      'Visokogorske staze Kamniško-Savinjskih Alpa, od višednevnog Highlandera do uspona na Grintovec.',
-  },
-};
