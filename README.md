@@ -6,6 +6,8 @@ Početna stranica odmah prikazuje kompletan imenik od 51 ture, grupisan po zemlj
 
 Zemlje su samo naslovi grupa u imeniku, bez zasebnih stranica sa karticama tura. Linkovi ka planinama vode direktno na njihove vodiče.
 
+Spisak pojedinačnih tura ispod pregledne mape je početno sklopljen pod „Sve ture na mapi“. Može se otvoriti tastaturom ili bez JavaScripta; pinovi na mapi nude prikaz GPX traga i link ka detaljima ture.
+
 Početna stranica nema hero baner, slogan ni odeljak sa novostima: ispod kompaktne navigacije slede pretraga, imenik i pregledna mapa. Planinski vodiči imaju sažet naslovni baner i prikazuju mapu svake lokalne grupe pre opisa njenih tura; na mobilnom prikazu dodatni podaci iz bočne kolone dolaze posle tura.
 
 ## Pokretanje i provera

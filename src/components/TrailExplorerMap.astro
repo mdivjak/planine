@@ -66,7 +66,9 @@ const explorerHikes = records.map((record, index) => ({
     </div>
   </div>
 
-  <div class="trail-list" aria-label="Pojedinačne ture na mapi">
+  <details class="trail-disclosure">
+    <summary>Sve ture na mapi <span>({explorerHikes.length})</span></summary>
+    <div class="trail-list" aria-label="Pojedinačne ture na mapi">
     {
       explorerHikes.map((hike) => (
         <article style={`--hike-color: ${hike.color}`}>
@@ -82,7 +84,8 @@ const explorerHikes = records.map((record, index) => ({
         </article>
       ))
     }
-  </div>
+    </div>
+  </details>
 </section>
 
 <script>
@@ -231,6 +234,36 @@ const explorerHikes = records.map((record, index) => ({
     cursor: wait;
   }
 
+  .trail-disclosure {
+    margin-top: 1rem;
+  }
+
+  .trail-disclosure summary {
+    min-height: 2.75rem;
+    padding: 0.7rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.8rem;
+    color: var(--moss);
+    background: var(--paper);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .trail-disclosure summary:hover {
+    background: var(--cream);
+  }
+
+  .trail-disclosure summary:focus-visible {
+    outline: 3px solid var(--sun);
+    outline-offset: 2px;
+  }
+
+  .trail-disclosure summary span {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
   .trail-list {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -280,6 +313,7 @@ const explorerHikes = records.map((record, index) => ({
 
   .trail-list button > span {
     display: grid;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -301,6 +335,8 @@ const explorerHikes = records.map((record, index) => ({
 
   .trail-list em {
     display: none;
+    flex: 0 0 auto;
+    margin-left: auto;
     color: var(--moss);
     font-size: 0.65rem;
     font-style: normal;
