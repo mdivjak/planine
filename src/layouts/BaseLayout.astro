@@ -18,7 +18,10 @@ const {
   compactHeader = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
-const imageUrl = new URL(withBase(image), Astro.url.origin);
+const imageUrl = new URL(
+  image.startsWith(import.meta.env.BASE_URL) ? image : withBase(image),
+  Astro.url.origin,
+);
 ---
 
 <!doctype html>

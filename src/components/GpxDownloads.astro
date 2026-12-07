@@ -12,9 +12,10 @@ interface Track {
 
 interface Props {
   tracks: Track[];
+  id: string;
 }
 
-const { tracks } = Astro.props;
+const { tracks, id } = Astro.props;
 const downloads = tracks.map((track) => {
   const fileName = decodeURIComponent(track.src.split('/').pop() ?? 'planinarski-trag.gpx');
   return {
@@ -27,7 +28,7 @@ const formatTrackStats = (track: Track) =>
   [
     track.distanceKm && `${track.distanceKm} km`,
     track.elevationGainM !== undefined && `+${track.elevationGainM} m`,
-    track.durationHours && `${track.durationHours} h`,
+    track.durationHours && `${track.durationHours} h snimljenog traga`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -35,10 +36,10 @@ const formatTrackStats = (track: Track) =>
 
 {
   downloads.length > 0 && (
-    <section class="downloads" aria-labelledby="gpx-download-title">
+    <section id={id} class="downloads" aria-labelledby={`${id}-title`}>
       <div>
         <span class="eyebrow">Za navigaciju</span>
-        <h2 id="gpx-download-title">Preuzmi GPX</h2>
+        <h3 id={`${id}-title`}>Preuzmi GPX</h3>
         <p>Sačuvaj trag na telefonu ili GPS uređaju pre polaska. Svaka datoteka se preuzima zasebno.</p>
       </div>
       <ul>
@@ -74,9 +75,9 @@ const formatTrackStats = (track: Track) =>
     background: var(--cream);
   }
 
-  h2 {
+  h3 {
     margin-bottom: 0.6rem;
-    font-size: clamp(2rem, 4vw, 3rem);
+    font-size: 1.6rem;
   }
 
   .downloads > div > p {

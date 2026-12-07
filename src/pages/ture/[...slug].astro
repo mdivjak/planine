@@ -1,5 +1,6 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { Image, getImage } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import GpxMap from '../../components/GpxMap.astro';
 import GpxDownloads from '../../components/GpxDownloads.astro';
@@ -53,13 +54,29 @@ const renderedHikesById = new Map(
   renderedHikes.map(({ hike, Content }) => [hike.id, Content]),
 );
 const orderedHikes = mapGroups.flatMap((group) => group.hikes);
+const firstPhoto = orderedHikes.flatMap((hike) => hike.data.photos)[0];
+const heroImage = firstPhoto
+  ? (await getImage({ src: firstPhoto.src, width: Math.min(firstPhoto.src.width, 1920), format: 'webp' })).src
+  : withBase(guide.data.cover);
+const photosCount = hikes.reduce((count, hike) => count + hike.data.photos.length, 0);
+const firstPhotoHike = orderedHikes.find((hike) => hike.data.photos.length > 0);
+const routeStats = (hike: Hike) => [
+  hike.data.distanceKm !== undefined && `${hike.data.distanceKm} km`,
+  hike.data.elevationGainM !== undefined && `+${hike.data.elevationGainM} m`,
+  hike.data.durationHours !== undefined && `${hike.data.durationHours} h snimljenog traga`,
+  hike.data.trackMode === 'variants' && `GPX varijante: ${hike.data.gpxTracks.length}`,
+  hike.data.trackMode === 'segments' && `GPX deonice: ${hike.data.gpxTracks.length}`,
+].filter(Boolean);
+const overviewTracks = orderedHikes.flatMap((hike) =>
+  hike.data.gpxTracks.map((track) => ({ ...track, label: `${hike.data.title} — ${track.label}` })),
+);
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
   name: guide.data.title,
   description: guide.data.description,
   dateModified: guide.data.date.toISOString(),
-  image: new URL(withBase(guide.data.cover), Astro.url.origin).href,
+  image: new URL(heroImage, Astro.url.origin).href,
   about: [guide.data.mountain, guide.data.region, guide.data.country],
   hasPart: hikes.map((hike) => ({
     '@type': 'TouristTrip',
@@ -72,10 +89,10 @@ const structuredData = {
 <BaseLayout
   title={`${guide.data.title} | Planine`}
   description={guide.data.description}
-  image={guide.data.cover}
+  image={heroImage}
 >
   <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-  <header class="hike-hero" style={`--hero: url('${withBase(guide.data.cover)}')`}>
+  <header class="hike-hero" style={`--hero: url('${heroImage}')`}>
     <div class="container hike-heading">
       <nav aria-label="Putanja">
         <a href={withBase('/#imenik')}>Ture</a>
@@ -84,8 +101,18 @@ const structuredData = {
       </nav>
       <span class="eyebrow">{guide.data.region} · {guide.data.mountain}</span>
       <h1>{guide.data.title}</h1>
+      <p class="hero-description">{guide.data.description}</p>
+      <p class="hero-count">Ture: {hikes.length} · Fotografije: {photosCount}</p>
     </div>
   </header>
+
+  <nav class="guide-navigation" aria-label="Sadržaj vodiča">
+    <div class="container">
+      <a href="#routes">Ture</a>
+      <a href="#guide-map">Mapa</a>
+      {firstPhotoHike && <a href={`#photos-${firstPhotoHike.data.anchor}`}>Fotografije</a>}
+    </div>
+  </nav>
 
   <article class="section article">
     <div class="container">
@@ -95,31 +122,55 @@ const structuredData = {
             <GuideContent />
           </div>
 
+          <section id="routes" class="route-overview" aria-labelledby="routes-title">
+            <span class="eyebrow">Istraži ili isplaniraj</span>
+            <h2 id="routes-title">Izaberi turu</h2>
+            <p class="overview-help">Uporedi ture, pogledaj opis i sačuvaj GPX pre polaska.</p>
+            <p class="warning">Informacije i GPX tragove koristite na sopstvenu odgovornost. Uslovi na stazi se menjaju.</p>
+            <div class="route-cards">
+              {orderedHikes.map((hike) => {
+                const photo = hike.data.photos[0];
+                return (
+                  <article class="route-card">
+                    {photo && (
+                      <a class="route-preview" href={`#photos-${hike.data.anchor}`} aria-label={`Fotografije: ${hike.data.title}`}>
+                        <Image src={photo.src} alt={photo.alt} widths={[...new Set([320, Math.min(640, photo.src.width)].filter((width) => width <= photo.src.width))]} sizes="(max-width: 600px) calc(100vw - 2rem), 360px" loading="lazy" />
+                        <span>Fotografije: {hike.data.photos.length}</span>
+                      </a>
+                    )}
+                    <div class="route-card-content">
+                      <span class="route-start">Polazište: {hike.data.trailhead.label ?? hike.data.localArea}</span>
+                      <h3><a href={`#${hike.data.anchor}`}>{hike.data.title}</a></h3>
+                      <p>{hike.data.description}</p>
+                      <div class="route-meta" aria-label="Osnovni podaci o turi">
+                        {routeStats(hike).map((detail) => <span>{detail}</span>)}
+                      </div>
+                      <div class="route-actions">
+                        <a href={`#${hike.data.anchor}`}>Opis ture</a>
+                        {hike.data.trackMode === 'single'
+                          ? <a href={withBase(hike.data.gpxTracks[0].src)} download aria-label={`Preuzmi GPX: ${hike.data.title}`}>Preuzmi GPX ↓</a>
+                          : <a href={`#gpx-${hike.data.anchor}`}>Izaberi GPX ({hike.data.gpxTracks.length})</a>}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+
+          <GpxMap tracks={overviewTracks} title="Mapa svih tura" id="guide-map" />
+
           <div class="route-groups">
             {
               mapGroups.map((group) => {
-                const tracks = group.hikes.flatMap((hike) =>
-                  hike.data.gpxTracks.map((track) => ({
-                    ...track,
-                    label:
-                      group.hikes.length > 1
-                        ? `${hike.data.title} — ${track.label}`
-                        : track.label,
-                  })),
-                );
                 return (
                   <section class="route-map-group" aria-label={group.title}>
-                    <GpxMap tracks={tracks} title={group.title} id={`guide-map-${group.key}`} />
+                    {mapGroups.length > 1 && <p class="group-title">{group.title}</p>}
                     <div class="route-list">
                       {
                         group.hikes.map((hike) => {
                           const Content = renderedHikesById.get(hike.id)!;
-                          const details = [
-                            hike.data.distanceKm && `${hike.data.distanceKm} km`,
-                            hike.data.elevationGainM !== undefined && `+${hike.data.elevationGainM} m`,
-                            hike.data.durationHours && `${hike.data.durationHours} h`,
-                            hike.data.gpxTracks.length > 1 && `${hike.data.gpxTracks.length} GPX`,
-                          ].filter(Boolean);
+                          const details = routeStats(hike);
 
                           return (
                             <section id={hike.data.anchor} class="route-section" tabindex="-1">
@@ -134,13 +185,21 @@ const structuredData = {
                                   {details.map((detail) => <span>{detail}</span>)}
                                 </div>
                               </header>
+                              <div class="route-actions">
+                                <a href="#guide-map">Pogledaj mapu</a>
+                                {hike.data.photos.length > 0 && <a href={`#photos-${hike.data.anchor}`}>Fotografije</a>}
+                                <a href="#routes">Sve ture ↑</a>
+                              </div>
+                              <GpxDownloads tracks={hike.data.gpxTracks} id={`gpx-${hike.data.anchor}`} />
                               <div class="prose">
                                 <Content />
                               </div>
                               {hike.data.photos.length > 0 && (
-                                <PhotoGallery photos={hike.data.photos} title={hike.data.title} />
+                                <section id={`photos-${hike.data.anchor}`} class="route-photos" aria-labelledby={`photos-title-${hike.data.anchor}`}>
+                                  <h3 id={`photos-title-${hike.data.anchor}`}>Fotografije: {hike.data.title}</h3>
+                                  <PhotoGallery photos={hike.data.photos} title={hike.data.title} />
+                                </section>
                               )}
-                              <GpxDownloads tracks={hike.data.gpxTracks} />
                             </section>
                           );
                         })
@@ -161,7 +220,6 @@ const structuredData = {
           <div class="route-links">
             {orderedHikes.map((hike) => <a href={`#${hike.data.anchor}`}>{hike.data.title}</a>)}
           </div>
-          <p class="warning">Informacije i GPX tragove koristite na sopstvenu odgovornost. Uslovi na stazi se menjaju.</p>
         </aside>
       </div>
     </div>
@@ -172,7 +230,8 @@ const structuredData = {
   .hike-hero {
     position: relative;
     display: grid;
-    padding: 8rem 0 2rem;
+    min-height: 24rem;
+    padding: 10rem 0 3rem;
     align-items: end;
     color: white;
     background:
@@ -203,6 +262,158 @@ const structuredData = {
     font-size: clamp(2.5rem, 6vw, 4rem);
   }
 
+  .hero-description {
+    max-width: 65ch;
+    margin: 1rem 0 0;
+  }
+
+  .hero-count {
+    margin: 0.75rem 0 0;
+    color: var(--lime);
+    font-size: 0.85rem;
+  }
+
+  .guide-navigation {
+    position: sticky;
+    z-index: 10;
+    top: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  .guide-navigation .container {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  .guide-navigation a {
+    padding: 1rem 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-underline-offset: 0.3rem;
+  }
+
+  .route-overview,
+  .route-photos,
+  :global(#guide-map),
+  :global(.downloads) {
+    scroll-margin-top: 5rem;
+  }
+
+  .route-overview h2 {
+    margin-bottom: 0.75rem;
+    font-size: 2.5rem;
+  }
+
+  .overview-help {
+    color: var(--ink-soft);
+  }
+
+  .route-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .route-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: white;
+  }
+
+  .route-preview {
+    position: relative;
+  }
+
+  .route-preview img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+  }
+
+  .route-preview span {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 1rem;
+    color: white;
+    background: var(--ink);
+    font-size: 0.75rem;
+  }
+
+  .route-card-content {
+    display: flex;
+    height: 100%;
+    padding: 1.25rem;
+    flex-direction: column;
+  }
+
+  .route-start {
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+  }
+
+  .route-card h3 {
+    margin: 0.6rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .route-card h3 a {
+    text-decoration: none;
+  }
+
+  .route-card p {
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+  }
+
+  .route-card .route-meta {
+    justify-content: flex-start;
+    margin-bottom: 1rem;
+  }
+
+  .route-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: auto;
+  }
+
+  .route-actions a {
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--cream);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .route-actions a:hover,
+  .route-actions a:focus-visible {
+    color: white;
+    background: var(--ink);
+  }
+
+  .route-groups {
+    margin-top: 3rem;
+  }
+
+  .group-title {
+    margin-bottom: 0;
+    color: var(--moss);
+    font-weight: 700;
+  }
+
+  .route-photos {
+    margin-top: 2.5rem;
+  }
+
   .article {
     padding-top: clamp(2rem, 4vw, 3.5rem);
     background: var(--paper);
@@ -211,7 +422,7 @@ const structuredData = {
   .guide-layout {
     display: grid;
     grid-template-columns: minmax(0, 760px) minmax(220px, 300px);
-    gap: clamp(3rem, 8vw, 8rem);
+    gap: clamp(2rem, 4vw, 4rem);
     justify-content: space-between;
   }
 
@@ -228,7 +439,7 @@ const structuredData = {
     margin-top: 4rem;
     border-top: 2px solid var(--ink);
     outline: 0;
-    scroll-margin-top: 2rem;
+    scroll-margin-top: 5rem;
   }
 
   .route-section:focus-visible {
@@ -237,10 +448,10 @@ const structuredData = {
 
   .route-heading {
     display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 2rem;
-    margin-bottom: 2rem;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1rem;
   }
 
   .route-heading h2 {
@@ -255,7 +466,7 @@ const structuredData = {
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 0.4rem;
   }
 
@@ -271,7 +482,7 @@ const structuredData = {
 
   aside {
     position: sticky;
-    top: 1.5rem;
+    top: 5rem;
     align-self: start;
     padding: 1.5rem;
     border-top: 3px solid var(--sun);
@@ -296,10 +507,12 @@ const structuredData = {
   }
 
   .warning {
-    padding-top: 1rem;
-    margin-bottom: 0;
-    border-top: 1px solid var(--line);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+    border-left: 3px solid var(--sun);
+    background: var(--cream);
     color: var(--ink-soft);
+    font-size: 0.8rem;
   }
 
   .route-map-group + .route-map-group {
@@ -309,11 +522,14 @@ const structuredData = {
   :global(.route-section .downloads) {
     grid-template-columns: 1fr;
     gap: 1.5rem;
-    margin-top: 2.5rem;
+    margin: 1.5rem 0 2rem;
+    padding: 1.25rem;
   }
 
-  :global(.route-map-group .map-shell) {
-    margin-top: 0;
+  :global(.route-section .downloads strong),
+  :global(.route-section .downloads small) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 850px) {
@@ -322,7 +538,7 @@ const structuredData = {
     }
 
     aside {
-      position: static;
+      display: none;
     }
 
     .route-heading {
@@ -332,6 +548,12 @@ const structuredData = {
 
     .route-meta {
       justify-content: flex-start;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .route-cards {
+      grid-template-columns: 1fr;
     }
   }
 </style>

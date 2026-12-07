@@ -147,7 +147,7 @@ Za dugu turu kojoj odgovara posebna stranica napravi jedan vodič i jednu turu k
 
 ### Fotografije ture
 
-Originalne fotografije čuvaju se u `src/assets/photos/<zemlja>/<planina>/`, da bi `astro:assets` mogao da generiše responsive WebP prikaze. Galerija pripada pojedinačnom `hikes` zapisu i automatski se prikazuje posle teksta ture, a pre GPX preuzimanja i mape:
+Originalne fotografije čuvaju se u `src/assets/photos/<zemlja>/<planina>/`, da bi `astro:assets` mogao da generiše responsive WebP prikaze. Galerija pripada pojedinačnom `hikes` zapisu i automatski se prikazuje posle teksta ture:
 
 ```yaml
 photos:
@@ -161,6 +161,22 @@ photos:
 ```
 
 `alt` kratko opisuje ono što se vidi korisniku čitača ekrana; `caption` daje kontekst ture i uvek je vidljiv ispod fotografije. `emphasis: "wide"` je opcioni izuzetak za naročito koristan panoramski kadar. Preporučeni su JPEG/WebP originali širine 1600–2400 px; manji originali se ne uvećavaju. Thumbnail slike se učitavaju lenjo, a veća lightbox verzija tek kada korisnik aktivira fotografiju. Direktan link ka većoj slici ostaje no-JavaScript fallback.
+
+### Prototip organizacije vodiča
+
+Vodič počinje pregledom svih tura: kartice sadrže sažetak, polazište, dostupne
+metrike, prvu fotografiju ture i GPX pristup. Prva dostupna fotografija služi kao
+naslovni kadar planine; ako fotografija nema, ostaje postojeći `cover`.
+Navigacija „Ture / Mapa / Fotografije” ostaje dostupna i na telefonu;
+„Fotografije” vodi do prve galerije, a kartice vode do galerije konkretne ture.
+Jedna pregledna mapa prikazuje sve tragove vodiča, dok detalji ostaju grupisani
+po polazištima i čuvaju postojeće URL sidra.
+
+GPX preuzimanja su pre punog opisa i galerije. Jedna staza se može preuzeti
+direktno iz kartice; varijante i segmenti vode do liste zasebno označenih datoteka.
+Trajanje je označeno kao trajanje snimljenog traga, a ne procena hodanja.
+Pretraga na početnoj stranici prikazuje direktne linkove ka odgovarajućim turama.
+Poseban GPX registar nije uveden: sve koristi postojeće `hikes` zapise.
 
 ## Mape i GPX
 
