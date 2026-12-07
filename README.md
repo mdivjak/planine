@@ -8,7 +8,9 @@ Zemlje su samo naslovi grupa u imeniku, bez zasebnih stranica sa karticama tura.
 
 Spisak pojedinačnih tura ispod pregledne mape je početno sklopljen pod „Sve ture na mapi“. Može se otvoriti tastaturom ili bez JavaScripta; pinovi na mapi nude prikaz GPX traga i link ka detaljima ture.
 
-Početna stranica nema hero baner, slogan ni odeljak sa novostima: ispod kompaktne navigacije slede pretraga, imenik i pregledna mapa. Planinski vodiči imaju sažet naslovni baner i prikazuju mapu svake lokalne grupe pre opisa njenih tura; na mobilnom prikazu dodatni podaci iz bočne kolone dolaze posle tura.
+Početna stranica nema hero baner, slogan ni odeljak sa novostima: ispod kompaktne navigacije slede pretraga, imenik i pregledna mapa. Prototip planinskih vodiča koristi strukturu terenskog vodiča: uvod, jednu preglednu mapu, sažet spisak tura i pune opise grupisane po području. Brojevi u nazivima tragova povezuju mapu sa spiskom i opisima, a klik na trag otvara link ka opisu. Sadržaj vodiča je u levoj koloni na desktopu i u sklopivom bloku na mobilnom prikazu. Fotografije svake ture su u zasebnoj sklopivoj galeriji.
+
+Uvod se piše u telu Markdown vodiča; Stara planina je razrađen primer prototipa. Ako uvod nije napisan, prikazuje se kratko objašnjenje sadržaja stranice, bez izmišljanja podataka o odredištu. Datum uz turu označava datum beleške, ne potvrdu trenutnog stanja staze. Vreme iz GPX-a ostaje označeno kao vreme snimljenog traga, ne procenjeno trajanje pešačenja.
 
 ## Pokretanje i provera
 

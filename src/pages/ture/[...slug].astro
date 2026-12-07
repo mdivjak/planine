@@ -5,7 +5,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import GpxMap from '../../components/GpxMap.astro';
 import GpxDownloads from '../../components/GpxDownloads.astro';
 import PhotoGallery from '../../components/PhotoGallery.astro';
-import { getHikes, withBase, type Hike } from '../../utils/hikes';
+import { formatDate, getHikes, withBase, type Hike } from '../../utils/hikes';
 
 export async function getStaticPaths() {
   const guides = await getCollection('guides');
@@ -19,7 +19,7 @@ interface Props {
   guide: CollectionEntry<'guides'>;
 }
 
-const { guide } = Astro.props as Props;
+const { guide } = Astro.props;
 const hikes = (await getHikes())
   .filter((hike) => hike.data.guide.id === guide.id)
   .sort((a, b) => a.data.sourceOrder - b.data.sourceOrder);
@@ -32,14 +32,7 @@ const renderedHikes = await Promise.all(
 );
 const mapGroups = Object.values(
   hikes.reduce<
-    Record<
-      string,
-      {
-        key: string;
-        title: string;
-        hikes: Hike[];
-      }
-    >
+    Record<string, { key: string; title: string; hikes: Hike[] }>
   >((groups, hike) => {
     groups[hike.data.mapGroup] ??= {
       key: hike.data.mapGroup,
@@ -54,22 +47,37 @@ const renderedHikesById = new Map(
   renderedHikes.map(({ hike, Content }) => [hike.id, Content]),
 );
 const orderedHikes = mapGroups.flatMap((group) => group.hikes);
+const routeNumbers = new Map(orderedHikes.map((hike, index) => [hike.id, index + 1]));
 const firstPhoto = orderedHikes.flatMap((hike) => hike.data.photos)[0];
 const heroImage = firstPhoto
-  ? (await getImage({ src: firstPhoto.src, width: Math.min(firstPhoto.src.width, 1920), format: 'webp' })).src
+  ? (await getImage({ src: firstPhoto.src, width: Math.min(firstPhoto.src.width, 1600), format: 'webp' })).src
   : withBase(guide.data.cover);
-const photosCount = hikes.reduce((count, hike) => count + hike.data.photos.length, 0);
-const firstPhotoHike = orderedHikes.find((hike) => hike.data.photos.length > 0);
 const routeStats = (hike: Hike) => [
   hike.data.distanceKm !== undefined && `${hike.data.distanceKm} km`,
   hike.data.elevationGainM !== undefined && `+${hike.data.elevationGainM} m`,
   hike.data.durationHours !== undefined && `${hike.data.durationHours} h snimljenog traga`,
-  hike.data.trackMode === 'variants' && `GPX varijante: ${hike.data.gpxTracks.length}`,
-  hike.data.trackMode === 'segments' && `GPX deonice: ${hike.data.gpxTracks.length}`,
-].filter(Boolean);
+  hike.data.trackMode === 'variants' && `${hike.data.gpxTracks.length} GPX varijante`,
+  hike.data.trackMode === 'segments' && `${hike.data.gpxTracks.length} GPX deonice`,
+].filter(Boolean).join(' · ');
 const overviewTracks = orderedHikes.flatMap((hike) =>
-  hike.data.gpxTracks.map((track) => ({ ...track, label: `${hike.data.title} — ${track.label}` })),
+  hike.data.gpxTracks.map((track) => ({
+    ...track,
+    label: `${routeNumbers.get(hike.id)}. ${hike.data.title} — ${track.label}`,
+    title: `${routeNumbers.get(hike.id)}. ${hike.data.title}`,
+    subtitle: track.label,
+    href: `#${hike.data.anchor}`,
+  })),
 );
+const contents = [
+  { id: 'orientation', label: 'O planini', isRoute: false },
+  { id: 'guide-map', label: 'Mapa tura', isRoute: false },
+  { id: 'routes', label: 'Izaberi turu', isRoute: false },
+  ...orderedHikes.map((hike) => ({
+    id: hike.data.anchor,
+    label: `${routeNumbers.get(hike.id)}. ${hike.data.title}`,
+    isRoute: true,
+  })),
+];
 const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
@@ -90,471 +98,545 @@ const structuredData = {
   title={`${guide.data.title} | Planine`}
   description={guide.data.description}
   image={heroImage}
+  compactHeader
 >
   <script is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-  <header class="hike-hero" style={`--hero: url('${heroImage}')`}>
-    <div class="container hike-heading">
-      <nav aria-label="Putanja">
-        <a href={withBase('/#imenik')}>Ture</a>
+  <div class="field-guide">
+    <header class="guide-header container">
+      <nav class="breadcrumbs" aria-label="Putanja">
+        <a href={withBase('/#imenik')}>Sve planine</a>
         <span aria-hidden="true">/</span>
         <span>{guide.data.country}</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{guide.data.mountain}</span>
       </nav>
-      <span class="eyebrow">{guide.data.region} · {guide.data.mountain}</span>
+      <p class="guide-kicker">Beleške sa staze <span aria-hidden="true">/</span> {guide.data.region}</p>
       <h1>{guide.data.title}</h1>
-      <p class="hero-description">{guide.data.description}</p>
-      <p class="hero-count">Ture: {hikes.length} · Fotografije: {photosCount}</p>
-    </div>
-  </header>
+      <p class="guide-deck">Lični vodič kroz opisane ture, polazišta i GPX tragove.</p>
+      <div class="guide-summary">
+        <a href="#routes">Ture: {hikes.length}</a>
+        <a href="#guide-map">Pogledaj mapu <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
 
-  <nav class="guide-navigation" aria-label="Sadržaj vodiča">
-    <div class="container">
-      <a href="#routes">Ture</a>
-      <a href="#guide-map">Mapa</a>
-      {firstPhotoHike && <a href={`#photos-${firstPhotoHike.data.anchor}`}>Fotografije</a>}
-    </div>
-  </nav>
+    <div class="guide-layout container">
+      <aside class="contents-rail">
+        <nav aria-label="Sadržaj vodiča">
+          <p class="contents-title">Na ovoj stranici</p>
+          <ul>
+            {contents.map((item) => (
+              <li class:list={{ 'contents-route': item.isRoute }}>
+                <a href={`#${item.id}`}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+          <a class="back-to-directory" href={withBase('/#imenik')}>← Sve planine</a>
+        </nav>
+      </aside>
 
-  <article class="section article">
-    <div class="container">
-      <div class="guide-layout">
-        <div>
-          <div class="guide-intro prose">
-            <GuideContent />
+      <article class="guide-article">
+        <details class="mobile-contents">
+          <summary>Sadržaj vodiča</summary>
+          <nav aria-label="Sadržaj vodiča na mobilnom uređaju">
+            <ul>
+              {contents.map((item) => (
+                <li class:list={{ 'contents-route': item.isRoute }}>
+                  <a href={`#${item.id}`}>{item.label}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+
+        <section id="orientation" class="orientation" aria-labelledby="orientation-title">
+          <h2 id="orientation-title">O planini</h2>
+          <div class="prose">
+            {guide.body?.trim()
+              ? <GuideContent />
+              : <p>Ovde su na jednom mestu opisane ture za odredište <strong>{guide.data.mountain}</strong>. Mapa prikazuje njihov raspored, a pregled ispod mape vodi do beležaka i GPX datoteka za svaku turu.</p>}
           </div>
+          {firstPhoto && (
+            <figure class="guide-panorama">
+              <Image
+                src={firstPhoto.src}
+                alt={firstPhoto.alt}
+                widths={[...new Set([640, 960, Math.min(1600, firstPhoto.src.width)].filter((width) => width <= firstPhoto.src.width))]}
+                sizes="(max-width: 900px) calc(100vw - 2rem), 850px"
+                loading="eager"
+              />
+              <figcaption>{firstPhoto.caption}</figcaption>
+            </figure>
+          )}
+        </section>
 
-          <section id="routes" class="route-overview" aria-labelledby="routes-title">
-            <span class="eyebrow">Istraži ili isplaniraj</span>
-            <h2 id="routes-title">Izaberi turu</h2>
-            <p class="overview-help">Uporedi ture, pogledaj opis i sačuvaj GPX pre polaska.</p>
-            <p class="warning">Informacije i GPX tragove koristite na sopstvenu odgovornost. Uslovi na stazi se menjaju.</p>
-            <div class="route-cards">
-              {orderedHikes.map((hike) => {
-                const photo = hike.data.photos[0];
+        <GpxMap tracks={overviewTracks} title="Mapa tura" id="guide-map" />
+        <p class="map-note">Brojevi u nazivima tragova odgovaraju turama u pregledu. Izaberi trag na mapi da otvoriš njegov opis. GPX varijante i deonice prikazane su zasebno.</p>
+
+        <section id="routes" class="route-overview" aria-labelledby="routes-title">
+          <h2 id="routes-title">Izaberi turu</h2>
+          <p class="section-note">Uporedi polazišta i podatke iz snimljenih tragova. Vreme snimanja nije procena potrebnog vremena za pešačenje.</p>
+          <ol class="route-index">
+            {orderedHikes.map((hike) => (
+              <li>
+                <span class="route-number" aria-hidden="true">{routeNumbers.get(hike.id)}</span>
+                <div>
+                  <h3><a href={`#${hike.data.anchor}`}>{hike.data.title}</a></h3>
+                  <p class="route-start">Polazište: {hike.data.trailhead.label ?? hike.data.localArea}</p>
+                  <p class="route-stats">{routeStats(hike)}</p>
+                </div>
+                <a class="index-gpx" href={`#gpx-${hike.data.anchor}`} aria-label={`GPX datoteke: ${hike.data.title}`}>GPX ↓</a>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <div class="route-groups">
+          {mapGroups.map((group) => (
+            <section class="route-group" aria-label={group.title}>
+              {mapGroups.length > 1 && <p class="area-heading">Područje · {group.title}</p>}
+              {group.hikes.map((hike) => {
+                const Content = renderedHikesById.get(hike.id)!;
                 return (
-                  <article class="route-card">
-                    {photo && (
-                      <a class="route-preview" href={`#photos-${hike.data.anchor}`} aria-label={`Fotografije: ${hike.data.title}`}>
-                        <Image src={photo.src} alt={photo.alt} widths={[...new Set([320, Math.min(640, photo.src.width)].filter((width) => width <= photo.src.width))]} sizes="(max-width: 600px) calc(100vw - 2rem), 360px" loading="lazy" />
-                        <span>Fotografije: {hike.data.photos.length}</span>
-                      </a>
+                  <section id={hike.data.anchor} class="route-section" aria-labelledby={`title-${hike.data.anchor}`} tabindex="-1">
+                    <header class="route-heading">
+                      <span class="route-number" aria-hidden="true">{routeNumbers.get(hike.id)}</span>
+                      <div>
+                        <h2 id={`title-${hike.data.anchor}`}>{hike.data.title}</h2>
+                        <p class="route-start">Polazište: {hike.data.trailhead.label ?? hike.data.localArea}</p>
+                      </div>
+                    </header>
+                    <p class="route-stats detail-stats">{routeStats(hike)}</p>
+                    <p class="trip-date">Datum beleške: <time datetime={hike.data.date.toISOString().slice(0, 10)}>{formatDate(hike.data.date)}</time></p>
+                    <div class="prose route-description">
+                      <Content />
+                    </div>
+                    <div class="route-tools">
+                      <a href="#guide-map">Mapa svih tura ↑</a>
+                      <a href="#routes">Pregled tura ↑</a>
+                    </div>
+                    <GpxDownloads tracks={hike.data.gpxTracks} id={`gpx-${hike.data.anchor}`} />
+                    {hike.data.photos.length > 0 && (
+                      <details id={`photos-${hike.data.anchor}`} class="route-photos">
+                        <summary>Fotografije sa ture <span>({hike.data.photos.length})</span></summary>
+                        <PhotoGallery photos={hike.data.photos} title={hike.data.title} />
+                      </details>
                     )}
-                    <div class="route-card-content">
-                      <span class="route-start">Polazište: {hike.data.trailhead.label ?? hike.data.localArea}</span>
-                      <h3><a href={`#${hike.data.anchor}`}>{hike.data.title}</a></h3>
-                      <p>{hike.data.description}</p>
-                      <div class="route-meta" aria-label="Osnovni podaci o turi">
-                        {routeStats(hike).map((detail) => <span>{detail}</span>)}
-                      </div>
-                      <div class="route-actions">
-                        <a href={`#${hike.data.anchor}`}>Opis ture</a>
-                        {hike.data.trackMode === 'single'
-                          ? <a href={withBase(hike.data.gpxTracks[0].src)} download aria-label={`Preuzmi GPX: ${hike.data.title}`}>Preuzmi GPX ↓</a>
-                          : <a href={`#gpx-${hike.data.anchor}`}>Izaberi GPX ({hike.data.gpxTracks.length})</a>}
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-
-          <GpxMap tracks={overviewTracks} title="Mapa svih tura" id="guide-map" />
-
-          <div class="route-groups">
-            {
-              mapGroups.map((group) => {
-                return (
-                  <section class="route-map-group" aria-label={group.title}>
-                    {mapGroups.length > 1 && <p class="group-title">{group.title}</p>}
-                    <div class="route-list">
-                      {
-                        group.hikes.map((hike) => {
-                          const Content = renderedHikesById.get(hike.id)!;
-                          const details = routeStats(hike);
-
-                          return (
-                            <section id={hike.data.anchor} class="route-section" tabindex="-1">
-                              <header class="route-heading">
-                                <div>
-                                  <span class="eyebrow">{hike.data.localArea}</span>
-                                  <h2>
-                                    <a href={`#${hike.data.anchor}`}>{hike.data.title}</a>
-                                  </h2>
-                                </div>
-                                <div class="route-meta" aria-label="Osnovni podaci o turi">
-                                  {details.map((detail) => <span>{detail}</span>)}
-                                </div>
-                              </header>
-                              <div class="route-actions">
-                                <a href="#guide-map">Pogledaj mapu</a>
-                                {hike.data.photos.length > 0 && <a href={`#photos-${hike.data.anchor}`}>Fotografije</a>}
-                                <a href="#routes">Sve ture ↑</a>
-                              </div>
-                              <GpxDownloads tracks={hike.data.gpxTracks} id={`gpx-${hike.data.anchor}`} />
-                              <div class="prose">
-                                <Content />
-                              </div>
-                              {hike.data.photos.length > 0 && (
-                                <section id={`photos-${hike.data.anchor}`} class="route-photos" aria-labelledby={`photos-title-${hike.data.anchor}`}>
-                                  <h3 id={`photos-title-${hike.data.anchor}`}>Fotografije: {hike.data.title}</h3>
-                                  <PhotoGallery photos={hike.data.photos} title={hike.data.title} />
-                                </section>
-                              )}
-                            </section>
-                          );
-                        })
-                      }
-                    </div>
                   </section>
                 );
-              })
-            }
-          </div>
+              })}
+            </section>
+          ))}
         </div>
 
-        <aside>
-          <span class="eyebrow">Vodič kroz planinu</span>
-          <p><strong>Planina</strong><br />{guide.data.mountain}</p>
-          <p><strong>Region</strong><br />{guide.data.region}, {guide.data.country}</p>
-          <p><strong>Obuhvaćene ture</strong><br />{hikes.length}</p>
-          <div class="route-links">
-            {orderedHikes.map((hike) => <a href={`#${hike.data.anchor}`}>{hike.data.title}</a>)}
-          </div>
-        </aside>
-      </div>
+      </article>
     </div>
-  </article>
+  </div>
 </BaseLayout>
 
 <style>
-  .hike-hero {
-    position: relative;
-    display: grid;
-    min-height: 24rem;
-    padding: 10rem 0 3rem;
-    align-items: end;
-    color: white;
-    background:
-      linear-gradient(0deg, rgba(10, 33, 27, 0.9), rgba(10, 33, 27, 0.12) 70%),
-      var(--hero) center / cover;
+  .field-guide {
+    padding-bottom: 5rem;
+    background: var(--paper);
   }
 
-  .hike-heading {
-    position: relative;
-    z-index: 1;
+  .guide-header {
+    padding-block: 1.5rem 2rem;
+    border-bottom: 1px solid var(--line);
   }
 
-  .hike-heading nav {
+  .breadcrumbs,
+  .guide-summary {
     display: flex;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    color: rgba(255, 255, 255, 0.7);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem 1rem;
     font-size: 0.8rem;
   }
 
-  .hike-heading .eyebrow {
-    color: var(--lime);
+  .breadcrumbs {
+    margin-bottom: 2rem;
+    color: var(--ink-soft);
   }
 
-  .hike-heading h1 {
-    max-width: 1000px;
-    margin-bottom: 0;
-    font-size: clamp(2.5rem, 6vw, 4rem);
+  a {
+    text-underline-offset: 0.2em;
   }
 
-  .hero-description {
-    max-width: 65ch;
-    margin: 1rem 0 0;
+  a:hover {
+    color: var(--moss);
+    text-decoration-thickness: 2px;
   }
 
-  .hero-count {
-    margin: 0.75rem 0 0;
-    color: var(--lime);
-    font-size: 0.85rem;
-  }
-
-  .guide-navigation {
-    position: sticky;
-    z-index: 10;
-    top: 0;
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
-  }
-
-  .guide-navigation .container {
-    display: flex;
-    gap: 1.5rem;
-  }
-
-  .guide-navigation a {
-    padding: 1rem 0;
-    font-size: 0.85rem;
+  .guide-kicker {
+    margin-bottom: 0.5rem;
+    color: var(--moss);
+    font-size: 0.75rem;
     font-weight: 700;
-    text-underline-offset: 0.3rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
-  .route-overview,
-  .route-photos,
-  :global(#guide-map),
-  :global(.downloads) {
-    scroll-margin-top: 5rem;
+  .guide-kicker span {
+    padding-inline: 0.5rem;
+    color: var(--fern);
   }
 
-  .route-overview h2 {
+  h1 {
     margin-bottom: 0.75rem;
-    font-size: 2.5rem;
-  }
-
-  .overview-help {
-    color: var(--ink-soft);
-  }
-
-  .route-cards {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-  }
-
-  .route-card {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 1rem;
-    background: white;
-  }
-
-  .route-preview {
-    position: relative;
-  }
-
-  .route-preview img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 10;
-    object-fit: cover;
-  }
-
-  .route-preview span {
-    position: absolute;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    padding: 0.3rem 0.6rem;
-    border-radius: 1rem;
-    color: white;
-    background: var(--ink);
-    font-size: 0.75rem;
-  }
-
-  .route-card-content {
-    display: flex;
-    height: 100%;
-    padding: 1.25rem;
-    flex-direction: column;
-  }
-
-  .route-start {
-    color: var(--ink-soft);
-    font-size: 0.75rem;
-  }
-
-  .route-card h3 {
-    margin: 0.6rem 0;
+    font-size: clamp(2.6rem, 6vw, 4.5rem);
     overflow-wrap: anywhere;
   }
 
-  .route-card h3 a {
-    text-decoration: none;
-  }
-
-  .route-card p {
-    color: var(--ink-soft);
-    font-size: 0.85rem;
-  }
-
-  .route-card .route-meta {
-    justify-content: flex-start;
+  .guide-deck {
     margin-bottom: 1rem;
+    color: var(--ink-soft);
   }
 
-  .route-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    margin-top: auto;
-  }
-
-  .route-actions a {
-    padding: 0.6rem 0.8rem;
-    border: 1px solid var(--line);
-    border-radius: 0.6rem;
-    background: var(--cream);
-    font-size: 0.78rem;
+  .guide-summary {
+    gap: 1.5rem;
     font-weight: 700;
-    text-decoration: none;
-  }
-
-  .route-actions a:hover,
-  .route-actions a:focus-visible {
-    color: white;
-    background: var(--ink);
-  }
-
-  .route-groups {
-    margin-top: 3rem;
-  }
-
-  .group-title {
-    margin-bottom: 0;
-    color: var(--moss);
-    font-weight: 700;
-  }
-
-  .route-photos {
-    margin-top: 2.5rem;
-  }
-
-  .article {
-    padding-top: clamp(2rem, 4vw, 3.5rem);
-    background: var(--paper);
   }
 
   .guide-layout {
     display: grid;
-    grid-template-columns: minmax(0, 760px) minmax(220px, 300px);
-    gap: clamp(2rem, 4vw, 4rem);
-    justify-content: space-between;
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(2rem, 5vw, 4rem);
+    padding-top: 2.5rem;
   }
 
-  .guide-intro:empty {
-    display: none;
+  .contents-rail {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+    padding-right: 1rem;
+    font-size: 0.8rem;
   }
 
-  .route-list > .route-section:first-child {
-    margin-top: 2rem;
+  .contents-title {
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+    font-weight: 700;
   }
 
-  .route-section {
-    padding-top: 2rem;
-    margin-top: 4rem;
-    border-top: 2px solid var(--ink);
-    outline: 0;
-    scroll-margin-top: 5rem;
+  .contents-rail ul,
+  .mobile-contents ul {
+    padding: 0;
+    margin: 0;
+    list-style: none;
   }
 
-  .route-section:focus-visible {
-    border-color: var(--sun);
-  }
-
-  .route-heading {
-    display: flex;
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .route-heading h2 {
-    margin: 0.25rem 0 0;
-  }
-
-  .route-heading h2 a {
+  .contents-rail li a,
+  .mobile-contents li a {
+    display: block;
+    padding-block: 0.45rem;
     text-decoration: none;
   }
 
-  .route-meta {
-    display: flex;
-    flex: 0 0 auto;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 0.4rem;
-  }
-
-  .route-meta span {
-    padding: 0.3rem 0.55rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
+  .contents-route {
+    padding-left: 0.85rem;
+    border-left: 1px solid var(--line);
     color: var(--ink-soft);
-    background: var(--cream);
-    font-size: 0.7rem;
-    font-weight: 700;
   }
 
-  aside {
-    position: sticky;
-    top: 5rem;
-    align-self: start;
-    padding: 1.5rem;
-    border-top: 3px solid var(--sun);
-    background: var(--cream);
-    font-size: 0.88rem;
+  .back-to-directory {
+    display: inline-block;
+    margin-top: 1.5rem;
   }
 
-  aside strong {
-    color: var(--ink);
+  .guide-article {
+    min-width: 0;
+    max-width: 850px;
   }
 
-  .route-links {
+  .mobile-contents {
+    display: none;
+  }
+
+  .guide-article h2 {
+    margin-bottom: 1rem;
+    font-size: clamp(1.9rem, 3vw, 2.5rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+  }
+
+  .guide-article .prose {
+    max-width: 70ch;
+    font-size: 1rem;
+    line-height: 1.8;
+  }
+
+  .guide-panorama {
+    margin: 1.5rem 0 0;
+  }
+
+  .guide-panorama img {
+    width: 100%;
+    height: auto;
+    max-height: 17rem;
+    aspect-ratio: 3.4 / 1;
+    object-fit: cover;
+    border-radius: 0.25rem;
+  }
+
+  .guide-panorama figcaption,
+  .section-note,
+  .map-note {
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+
+  .guide-panorama figcaption {
+    margin-top: 0.5rem;
+  }
+
+  .guide-article :global(.map-shell) {
+    margin-top: 2.5rem;
+  }
+
+  .guide-article :global(.map-heading) {
+    margin-bottom: 1rem;
+  }
+
+  .guide-article :global(.map-heading .eyebrow),
+  .guide-article :global(.map-heading-actions) {
+    display: none;
+  }
+
+  .guide-article :global(.map-heading h2) {
+    font-size: clamp(1.9rem, 3vw, 2.5rem);
+  }
+
+  .guide-article :global(.map) {
+    height: 22rem;
+    min-height: 0;
+    border-radius: 0.25rem;
+    box-shadow: none;
+  }
+
+  .map-note {
+    margin-block: 0.75rem 0;
+  }
+
+  .route-overview {
+    margin-top: 2.5rem;
+  }
+
+  .route-index {
+    padding: 0;
+    margin: 1.5rem 0 0;
+    list-style: none;
+  }
+
+  .route-index li {
     display: grid;
-    gap: 0.45rem;
-    margin: 1.5rem 0;
+    grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0.85rem;
+    padding-block: 1.1rem;
+    border-top: 1px solid var(--line);
   }
 
-  .route-links a {
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-underline-offset: 3px;
-  }
-
-  .warning {
-    padding: 0.75rem 1rem;
-    margin-bottom: 1.25rem;
-    border-left: 3px solid var(--sun);
+  .route-number {
+    display: inline-grid;
+    flex: 0 0 auto;
+    width: 1.8rem;
+    height: 1.8rem;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 0.2rem;
     background: var(--cream);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .route-index h3 {
+    margin: 0 0 0.4rem;
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .route-start {
+    margin-bottom: 0.3rem;
     color: var(--ink-soft);
     font-size: 0.8rem;
   }
 
-  .route-map-group + .route-map-group {
-    margin-top: 5rem;
+  .route-stats {
+    margin-bottom: 0;
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
   }
 
-  :global(.route-section .downloads) {
+  .index-gpx {
+    padding: 0.25rem 0.2rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .route-group {
+    margin-top: 3.5rem;
+  }
+
+  .area-heading {
+    padding-bottom: 0.7rem;
+    margin-bottom: 0;
+    border-bottom: 2px solid var(--ink);
+    color: var(--moss);
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+
+  .route-section {
+    padding-top: 1.75rem;
+  }
+
+  .route-section + .route-section {
+    margin-top: 2.5rem;
+    border-top: 1px solid var(--line);
+  }
+
+  .route-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+  }
+
+  .route-heading h2 {
+    margin-bottom: 0.5rem;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+  }
+
+  .detail-stats {
+    margin-top: 1rem;
+  }
+
+  .trip-date {
+    margin-block: 0.5rem 1.5rem;
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+  }
+
+  .route-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.5rem;
+    font-size: 0.75rem;
+  }
+
+  .guide-article :global(.downloads) {
     grid-template-columns: 1fr;
-    gap: 1.5rem;
-    margin: 1.5rem 0 2rem;
+    gap: 1rem;
     padding: 1.25rem;
+    margin-top: 1.5rem;
+    border-radius: 0.25rem;
   }
 
-  :global(.route-section .downloads strong),
-  :global(.route-section .downloads small) {
+  .guide-article :global(.downloads .eyebrow) {
+    display: none;
+  }
+
+  .guide-article :global(.downloads h3) {
+    font-size: 1.3rem;
+  }
+
+  .guide-article :global(.downloads strong),
+  .guide-article :global(.downloads small) {
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  @media (max-width: 850px) {
+  .route-photos {
+    margin-top: 1.5rem;
+    border-block: 1px solid var(--line);
+  }
+
+  summary {
+    padding-block: 1rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .route-photos summary span {
+    color: var(--ink-soft);
+    font-weight: 400;
+  }
+
+  .route-photos :global(.photo-gallery) {
+    margin-block: 0.5rem 1.5rem;
+  }
+
+  .guide-article :global([id]) {
+    scroll-margin-top: 1.5rem;
+  }
+
+  .route-section:focus-visible,
+  summary:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--moss);
+    outline-offset: 4px;
+  }
+
+  .route-section:target {
+    border-top: 2px solid var(--sun);
+  }
+
+  @media (max-width: 900px) {
     .guide-layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
+      padding-top: 1.5rem;
     }
 
-    aside {
+    .contents-rail {
       display: none;
     }
 
-    .route-heading {
-      align-items: flex-start;
-      flex-direction: column;
+    .mobile-contents {
+      display: block;
+      padding-inline: 1rem;
+      margin-bottom: 2rem;
+      border: 1px solid var(--line);
+      border-radius: 0.25rem;
+      font-size: 0.85rem;
     }
 
-    .route-meta {
-      justify-content: flex-start;
+    .mobile-contents nav {
+      padding-bottom: 1rem;
     }
   }
 
-  @media (max-width: 600px) {
-    .route-cards {
-      grid-template-columns: 1fr;
+  @media (max-width: 520px) {
+    .guide-header {
+      padding-bottom: 1.5rem;
     }
+
+    .breadcrumbs {
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      font-size: 0.7rem;
+    }
+
+    .guide-panorama img {
+      aspect-ratio: 2.4 / 1;
+    }
+
+    .guide-article :global(.map) {
+      height: 18rem;
+    }
+
+    .route-index li {
+      gap: 0.6rem;
+    }
+
   }
 </style>
